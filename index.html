@@ -382,7 +382,7 @@ const mkFit=e=>{const x=mkEx(e.n,e.s,e.r);if(e.o)x.o=e.o;return x};
 function setPlace(k,gear){const p=P(),old=p.gyms[p.place],o={place:k,gyms:{...p.gyms,[p.place]:{...old,u:p.unit},[k]:{...p.gyms[k],...(gear?{gear}:{})}}};setP(o);const u=o.gyms[k].u;if(u&&u!==p.unit)setUnit(u);
  const a=S.active;if(a){fixA();a.gym=k;const used=a.ex.map(x=>x.n);a.ex=a.ex.map(x=>{if(x.sets.some(s=>s.d))return x;const b=x.o||x.n,n=can(b)?b:alts(b,used)[0]||b,m=mkEx(n,Math.ceil(cnt(x.sets)),x.r);used.push(n);if(n!==b)m.o=b;if(x.ss)m.ss=1;m.sets.forEach((s,i)=>{if(x.sets[Math.min(i,x.sets.length-1)].sk)s.sk=1});return m});const c=a.ex[a.cur[0]];a.cur[1]=c?Math.max(0,todo(c)):0;saveC('active');if(liveOn)buildLive()}}
 function setUnit(v){const p=P();if(v===p.unit)return;setP({unit:v,bar:v==='kg'?20:45,step:p.stepAlt?.[v]||{},stepAlt:{...p.stepAlt,[p.unit]:p.step}});if(S.active){fixA();saveC('active')}}
-function mkEx(n,s,r){const t=X(n).t,l=last(n),u=isUni(n),k=s||Math.max(1,Math.ceil(l?cnt(l.s):3));
+function mkEx(n,s,r){const t=X(n).t,l=last(n),u=isUni(n),k=s||Math.max(1,Math.ceil(l?cnt(l.s):1));
  const one=(i,a)=>{const g=l?.s.filter(q=>!a||!q.a||q.a===a)||[],p=g[Math.min(i,g.length-1)],o={w:p?p.w:first(t),r:p?p.r:parseInt(r)||8,d:0};if(a)o.a=a;return o};
  return {n,t,r:r||'',sets:Array.from({length:k},(_,i)=>u?[one(i,'L'),one(i,'R')]:[one(i)]).flat()}}
 /* match unlogged sets to whether this exercise tracks each side; logged sets are never touched */
@@ -586,8 +586,15 @@ function toast(m,u){seat();const t=$('toast');undo=u||null;t.textContent=m;if(u)
 const untoast=()=>{try{$('toast').hidePopover()}catch{}$('toast').hidden=true};
 
 /* ================= actions ================= */
-const edR=f=>{const r=clone(R());f(r);S.routine=r;saveC('routine')},rd=f=>{edR(r=>f(r.find(q=>q.id===sh.id)));open(sh)};
-function take(n){const s=sh,a=S.active;if(s.for==='day'){edR(r=>r.find(d=>d.id===s.day).ex.push({n,t:X(n).t,s:3,r:'8-12'}));return open({k:'day',id:s.day})}
+/* an exercise added to a plan while that workout is open joins the workout too, in the same spot,
+   and follows later changes to its place and sets until you log one. Nothing else in the workout moves. */
+const join=(was,r)=>{const a=S.active,d=a&&r.find(q=>q.id===a.day),o=a&&was.find(q=>q.id===a.day);if(!d||!o)return;const c=a.ex[a.cur[0]],in1=(x,n)=>x.n===n||x.o===n;a.add??=[];
+ for(const e of d.ex)if(!o.ex.some(q=>q.n===e.n)&&!a.ex.some(x=>in1(x,e.n)))a.add.push(e.n);
+ for(const n of [...a.add]){const i=a.ex.findIndex(x=>x.n===n),k=d.ex.findIndex(e=>e.n===n),x=a.ex[i];if(x?.sets.some(q=>q.d||q.sk)||k<0){a.add=a.add.filter(q=>q!==n);if(k<0&&x&&!x.sets.some(q=>q.d))a.ex.splice(i,1);continue}
+  const e=d.ex[k];let y=x;if(x)a.ex.splice(i,1);if(!y||Math.round(cnt(y.sets))!==e.s)y=mkEx(n,e.s,e.r);let at=-1;for(let q=k-1;q>=0&&at<0;q--)at=a.ex.findIndex(z=>in1(z,d.ex[q].n));a.ex.splice(at+1,0,y)}
+ const i=a.ex.indexOf(c);a.cur=i>=0?[i,Math.min(a.cur[1],c.sets.length-1)]:[Math.min(a.cur[0],a.ex.length-1),0];saveC('active')};
+const edR=f=>{const was=R(),r=clone(was);f(r);S.routine=r;saveC('routine');join(was,r)},rd=f=>{edR(r=>f(r.find(q=>q.id===sh.id)));open(sh)};
+function take(n){const s=sh,a=S.active;if(s.for==='day'){edR(r=>r.find(d=>d.id===s.day).ex.push({n,t:X(n).t,s:1,r:''}));open({k:'day',id:s.day});if(a?.day===s.day)toast('Added to today’s workout too');return}
  if(s.for==='swap'){const o=a.ex[s.i],kept=o.sets.filter(x=>x.d);if(kept.length){const m=mkEx(n,Math.max(1,Math.ceil(cnt(o.sets.filter(open1)))),o.r);m.ss=o.ss;m.o=o.o||o.n;o.sets=kept;o.ss=false;a.ex.splice(s.i+1,0,m);a.cur=[s.i+1,0]}else{a.ex[s.i]={...mkEx(n,Math.ceil(cnt(o.sets)),o.r),ss:o.ss};if((o.o||o.n)!==n)a.ex[s.i].o=o.o||o.n;a.cur=[s.i,0]}}
  else{/* goes right after the exercise you're on */const at=Math.min(a.cur[0]+1,a.ex.length);a.ex.splice(at,0,mkEx(n));a.cur=[at,0]}saveC('active');close();buildLive()}
 const A={
