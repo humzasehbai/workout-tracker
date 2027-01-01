@@ -1,6 +1,6 @@
 /* Opens from the phone every time, with or without a connection.
    When there is one, a newer version is fetched quietly and shows the next time the app opens. */
-const CACHE = 'workouts-1';
+const CACHE = 'workouts-2';
 const FILES = ['./', 'manifest.webmanifest', 'rethink-sans.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -17,10 +17,13 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   const key = e.request.mode === 'navigate' ? './' : e.request;
-  const fresh = fetch(e.request.mode === 'navigate' ? './' : e.request, { cache: 'no-cache' }).then(async res => {
+  const page = e.request.mode === 'navigate';
+  const get = () => fetch(page ? './' : e.request, { cache: 'no-cache' }).then(async res => {
     if (res.ok && !res.redirected) await (await caches.open(CACHE)).put(key, res.clone());
     return res;
   });
-  e.waitUntil(fresh.catch(() => {}));
-  e.respondWith(caches.match(key, { ignoreSearch: true }).then(hit => hit || fresh));
+  /* the saved copy answers first; the check for a newer page waits until after that */
+  const hit = caches.match(key, { ignoreSearch: true });
+  e.respondWith(hit.then(h => h || get()));
+  if (page) e.waitUntil(hit.then(h => h && get()).catch(() => {}));
 });

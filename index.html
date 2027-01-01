@@ -114,7 +114,7 @@ section.s{padding-block:26px 4px}
 .num.q{display:block;margin-top:8px}.num.q input{display:block;width:100%;font-size:60px;height:58px}
 .num input{background:none;border:0;padding:0;text-align:center;font-size:58px;line-height:1;height:56px;font-weight:800;letter-spacing:-.05em;border-radius:12px}
 .cap{text-align:center;font-size:15px;font-weight:600;min-height:21px;margin-top:-1px}
-.rul{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x;margin-inline:-18px;padding-inline:calc(50% + 18px);position:relative;-webkit-mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+.rul{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x;margin-inline:-18px;padding-inline:calc(50% + 18px);min-height:46px;position:relative;-webkit-mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
 .rul>i{flex:none;width:var(--p);scroll-snap-align:center;height:46px;position:relative;font-style:normal}
 .rul>i:first-child{margin-left:calc(var(--p)/-2)}.rul>i:last-child{margin-right:calc(var(--p)/-2)}
 .rul>i::before{content:"";position:absolute;left:50%;top:4px;width:2px;height:13px;margin-left:-1px;border-radius:1px;background:rgba(20,19,18,.4)}
@@ -168,7 +168,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 #toast{position:fixed;inset:auto 16px 96px;margin:auto;width:auto;max-width:420px;border:0;background:var(--ink);color:var(--bg);border-radius:24px;padding:4px 20px;display:flex;align-items:center;justify-content:space-between;min-height:50px;font-weight:700}
 body:has(#live:not([hidden])) #toast{inset:10px 16px auto}#toast[hidden]{display:none}#toast button{text-decoration:underline;padding-left:14px}
 .off{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden}
-@media(max-height:640px){h1{font-size:38px}.nm{font-size:28px}.num input{font-size:48px;height:50px}.rul>i{height:44px}.reps>i{height:42px}.pg{padding-top:70px}}
+@media(max-height:640px){h1{font-size:38px}.nm{font-size:28px}.num input{font-size:48px;height:50px}.rul{min-height:42px}.fine{min-height:44px}.rul>i{height:44px}.reps>i{height:42px}.pg{padding-top:70px}}
 .tick{flex:none;width:44px;height:44px;display:grid;place-items:center}.tick span{width:30px;height:30px;border-radius:15px;border:2.5px solid var(--mute);display:grid;place-items:center;color:transparent}.tick.on span{background:var(--c);border-color:var(--c);color:var(--k)}.tick .i{width:18px;height:18px;stroke-width:3.4}
 .big{display:flex;gap:8px;margin-top:10px}.big button{flex:1;min-height:60px;border-radius:30px;text-align:center;font-weight:800;font-size:17px;background:var(--soft)}
 .old{background:var(--soft);border-radius:22px;padding:16px 18px;margin:14px 18px 4px}.old .r{margin-top:12px;gap:8px}.old .go{min-height:48px;flex:1}.old .pill{background:var(--bg)}
@@ -344,7 +344,9 @@ async function connect(){if(OWN){S.synced=true;local();navigator.storage?.persis
 const typing=()=>document.activeElement?.matches?.('main input,main textarea');
 const soft=()=>{if(typing())dirty=true;else render()};
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty&&!typing()){dirty=false;render()}},300));
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(fT);flush()}else{tick();flush();awake()}});
+/* the phone keeps the app in memory, so coming back has to look like opening it */
+let left=0;const leave=()=>{left=Date.now();pick=vr=null;if(tab==='today'&&!liveOn&&!sh&&!loading){$('main').scrollTop=0;render()}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(fT);flush();leave()}else{tick();flush();awake();if(left&&Date.now()-left>3e5&&!liveOn&&!sh&&!S.draft&&tab!=='today'){tab='today';$('main').scrollTop=0;render()}}});
 addEventListener('online',flush);
 
 /* ================= the picture: every exercise a color panel, every set a column ================= */
@@ -357,13 +359,14 @@ class Ruler{constructor(el,on){this.el=el;this.on=on;this.user=false;
   const u=()=>{this.user=true};for(const e of ['touchstart','pointerdown','wheel'])el.addEventListener(e,u,{passive:true});
   let raf=0;el.addEventListener('scroll',()=>{if(!this.user||raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!this.user)return;const i=cap(Math.round(el.scrollLeft/this.p),0,this.n-1);if(i!==this.i){this.i=i;this.mark();this.on(this.val(i))}})},{passive:true});
   el.addEventListener('click',e=>{const t=e.target.closest('i');if(!t)return;const i=[...el.children].indexOf(t);if(i>=0&&i!==this.i){this.set(this.val(i),true);this.on(this.val(i))}});
-  el.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(d){e.preventDefault();const v=this.val(cap(this.i+d,0,this.n-1));this.set(v);this.on(v)}})}
+  el.addEventListener('keydown',e=>{if(!this.n)return;const d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(d){e.preventDefault();const v=this.val(cap(this.i+d,0,this.n-1));this.set(v);this.on(v)}})}
  cfg({min,max,step,p,major,big}){const k=[min,max,step,p,major,big].join();if(k===this.k)return;this.k=k;Object.assign(this,{min,step,p,big,n:Math.round((max-min)/step)+1});this.el.style.setProperty('--p',p+'px');
   this.el.innerHTML=Array.from({length:this.n},(_,i)=>{const v=this.val(i);return big?`<i>${v}</i>`:i%major?'<i></i>':`<i class="j"><b>${v}</b></i>`}).join('');this.i=-1}
  val(i){return +(this.min+i*this.step).toFixed(2)}
- set(v,smooth){this.user=false;this.i=cap(Math.round((v-this.min)/this.step),0,this.n-1);const x=this.i*this.p;this.el.scrollTo({left:x,behavior:smooth?'smooth':'instant'});this.mark();clearTimeout(this.t);const settle=()=>{if(this.user||!this.el.isConnected||Math.abs(this.el.scrollLeft-x)<1)return;this.el.scrollTo({left:x,behavior:'instant'});this.t=setTimeout(settle,150)};this.t=setTimeout(settle,smooth?450:60)}
+ set(v,smooth){if(!this.n)return;this.user=false;this.i=cap(Math.round((v-this.min)/this.step),0,this.n-1);const x=this.i*this.p;this.el.scrollTo({left:x,behavior:smooth?'smooth':'instant'});this.mark();clearTimeout(this.t);const settle=()=>{if(this.user||!this.el.isConnected||Math.abs(this.el.scrollLeft-x)<1)return;this.el.scrollTo({left:x,behavior:'instant'});this.t=setTimeout(settle,150)};this.t=setTimeout(settle,smooth?450:60)}
  mark(){this.el.setAttribute('aria-valuenow',this.val(this.i));if(this.big){this.el.querySelector('.on')?.classList.remove('on');this.el.children[this.i]?.classList.add('on')}}
  flag(c,v){this.el.querySelector('.'+c)?.classList.remove(c);if(v!=null){const i=Math.round((v-this.min)/this.step);if(i>=0)this.el.children[i]?.classList.add(c)}}}
+const soon=f=>requestAnimationFrame(()=>setTimeout(f));
 const RUL=(id,l,c='',tag='')=>`<div class="${tag?'rl ':''}${c==='reps'?'':'nd'}">${tag?`<span>${tag}</span>`:''}<div class="rul ${c}" id="${id}" role="slider" tabindex="0" aria-label="${l}"></div></div>`;
 
 /* ================= live workout ================= */
@@ -423,10 +426,11 @@ function patchSky(i,pop=-1){const sky=$('pager').children[i]?.querySelector('.sk
 const subT=x=>{const n=P().notes[nKey(x.n)];return `<button class="seat" data-a="alt">${n?h(n):'+ Seat, setup'}</button>${x.r?`<span>Aim for ${h(x.r)}</span>`:''}`};
 let rW=null,rR=null;
 function buildLive(){const a=S.active;if(!a)return;fixA();$('pager').innerHTML=a.ex.map((x,i)=>`<div class="pg" style="${col(x.n)}"><div class="b"><button class="nm" data-a="exopt" data-i="${i}">${h(x.n)}</button><div class="sub r">${subT(x)}</div><div class="sky">${skyH(i)}</div></div></div>`).join('')+`<div class="pg fin" id="fin"></div>`;
- a.ex.forEach((_,i)=>patchSky(i));
+ patchSky(a.cur[0]);soon(()=>{if(S.active===a&&liveOn)a.ex.forEach((_,i)=>{if(i!==a.cur[0])patchSky(i)})});
+ if($('deck').dataset.u!==P().unit){$('deck').dataset.u=P().unit;
  $('deck').innerHTML=`<div class="num q" id="nq"></div><p class="cap" id="wc"></p>${RUL('rw','Weight','fine',P().unit)}${RUL('rr','Reps','reps','reps')}<div class="hint" id="hint"></div><div id="act"></div>`;
- $('nq').innerHTML='<input id="wv" inputmode="decimal" autocomplete="off" aria-label="Weight">';
- rW=new Ruler($('rw'),v=>edit1('w',v,'r'));rR=new Ruler($('rr'),v=>edit1('r',v,'r'));rR.cfg({min:0,max:60,step:1,p:46,big:1});
+  $('nq').innerHTML='<input id="wv" inputmode="decimal" autocomplete="off" aria-label="Weight">';
+  rW=new Ruler($('rw'),v=>edit1('w',v,'r'));rR=new Ruler($('rr'),v=>edit1('r',v,'r'));rR.cfg({min:0,max:60,step:1,p:46,big:1});}
  vFin();goPage(a.cur[0],false);deck()}
 /* while the app itself is sliding to a page, the scroll it causes must not change your place */
 let going=-1,goT=0;const slide=ms=>{going=S.active.cur[0];goT=Date.now()+ms+1200;setTimeout(()=>{if(S.active&&liveOn)goPage(S.active.cur[0])},ms)};
@@ -437,8 +441,8 @@ let pT=0;$('pager').addEventListener('scroll',()=>{clearTimeout(pT);pT=setTimeou
 function head(){const a=S.active;$('lh').innerHTML=`<div class="segs">${[...a.ex,null].map((x,i)=>{const d=x?x.sets.filter(s=>!open1(s)).length/x.sets.length:0;return `<button data-a="page" data-i="${i}" class="${a.cur[0]===i?'at':''}" style="flex:${x?x.sets.length:1.5}" aria-label="${x?h(x.n):'Finish'}"><i><u style="width:${d*100}%"></u></i></button>`}).join('')}</div><div class="r sp" style="margin-top:-2px"><span style="width:70px">${ib('dn','Minimize workout','min')}</span><b id="el" style="font-variant-numeric:tabular-nums">${mmss((Date.now()-a.start)/1000)}</b><span style="width:70px;text-align:right"><button class="pill" style="background:${a.cur[0]>=a.ex.length?'var(--soft)':'rgba(20,19,18,.1)'}" data-a="over">List</button></span></div>`;
  $('lh').style.color=a.cur[0]>=a.ex.length?'var(--ink)':''}
 function deck(){head();const c=cur();$('deck').hidden=!c;if(!c)return;const kg=P().unit==='kg',mx=Math.max(kg?250:500,Math.ceil(((c.s.w||0)+50)/50)*50);
- rW.cfg({min:0,max:mx,step:.5,p:8,major:10});$('rw').setAttribute('aria-valuemax',mx);
- vals();const l=slots(c.x)[c.j].g;rW.flag('lst',l&&c.x.t!=='body'?l.w:null);acts();
+ $('rw').setAttribute('aria-valuemax',mx);const l=slots(c.x)[c.j].g,ticks=()=>{rW.cfg({min:0,max:mx,step:.5,p:8,major:10});rW.flag('lst',l&&c.x.t!=='body'?l.w:null)};
+ if(rW.n||rW.go){ticks();vals()}else{vals();soon(()=>{if(S.active&&liveOn&&!rW.n){rW.go=1;deck()}})}acts();
  requestAnimationFrame(()=>document.documentElement.style.setProperty('--dk',$('deck').offsetHeight+'px'))}
 function plates(w){const {bar,unit}=P();let r=(w-bar)/2;if(r<0)return 'under the bar';const p=[];for(const x of PL[unit])while(r>=x-1e-6){p.push(x);r-=x}return (p.length?p.join(' + ')+' a side':'empty bar')+(r>.01?', '+ +(r*2).toFixed(2)+' short':'')}
 function vals(from){const c=cur();if(!c)return;const u=P().unit;if(document.activeElement!==$('wv'))$('wv').value=c.s.w??0;if(from!=='r'){rW.set(c.s.w||0,from==='s');rR.set(c.s.r||0,from==='s')}
@@ -496,8 +500,8 @@ const mins=d=>{const l=lastDay(d);return l?.end?Math.max(5,Math.round((l.end-l.s
 /* "Full Upper" and "Short Upper" are one workout in two lengths */
 const vOf=d=>/^short\s/i.test(d.name)?1:0,gN=d=>d.name.replace(/^(full|short)\s+/i,'');
 const groups=()=>{const o=[];for(const d of R()){const n=gN(d),v=vOf(d);let g=n!==d.name&&o.find(q=>q.pair&&q.n===n&&!q.d[v]);if(!g)o.push(g={n,pair:n!==d.name,d:[null,null]});g.d[v]=d}return o};
-const shown=g=>g.d[vr??vOf(nextDay())]||g.d[0]||g.d[1];
-function vToday(){const gs=groups();const r=R(),nx=r.length&&nextDay(),sel=nx&&(gs.find(g=>g.n===pick)||gs.find(g=>g.d.includes(nx))),m=mon(new Date()),wk=inWk(m),[nl,nc]=split(wk),mu=muscles(wk),mm=Object.entries(MU).filter(([q])=>mu[q]).sort((a,b)=>mu[b[0]]-mu[a[0]]),mx=Math.max(1,...Object.values(mu));
+const shown=g=>g.d[vr??0]||g.d[0]||g.d[1];
+function vToday(){const gs=groups();const r=R(),nx=r.length&&nextDay(),sel=gs.find(g=>g.n===pick)||gs[0],m=mon(new Date()),wk=inWk(m),[nl,nc]=split(wk),mu=muscles(wk),mm=Object.entries(MU).filter(([q])=>mu[q]).sort((a,b)=>mu[b[0]]-mu[a[0]]),mx=Math.max(1,...Object.values(mu));
  return `${OWN&&HOME&&!all().length&&!S.routine?'<div class="old"><h3>Bring over your workouts</h3><p style="margin-top:4px">In the Claude version, open Settings and tap “Copy everything for the offline app”. Then come back and paste.</p><div class="r"><button class="go" data-a="pst">Paste</button></div></div>':''}${stale()?oldH():''}${r.length?`<div class="w r" style="padding-right:8px"><div class="tt" id="tt" style="flex:1;padding-inline:0;margin:0">${gs.map((g,i)=>`<button data-a="day" data-i="${i}" aria-pressed="${g===sel}">${h(g.n)}</button>`).join('')}</div>${ib('gear','Settings','settings')}</div><div class="pg-x" id="days">${gs.map(g=>{const d=shown(g),l=lastDay(d);return `<div><div class="w"><div class="r sp"><h1>${h(g.n)}</h1>${g.d[0]&&g.d[1]?`<div class="fs">${g.d.map((q,v)=>`<button data-a="vr" data-v="${v}" aria-pressed="${q===d}">${v?'Short':'Full'}</button>`).join('')}</div>`:''}</div><p class="m" style="margin-top:6px">${d===nx?'Next up · ':l?'Last done '+ago(l.date)+' · ':''}${pl(d.ex.reduce((n,e)=>n+e.s,0),'set')} · about ${mins(d)} min${here()==='home'?'':' · '+PLACE[here()]}</p>${(()=>{const f=fit(d.ex).filter(e=>e.o).length,q=missed(d);return f||q.length?`<p class="m" style="margin-top:3px">${f?f+' swapped to suit '+(here()==='home'?'your gym':here()==='hotel'?'the hotel gym':'this gym'):'Missed last time: '+h(few(q))}</p>`:''})()}</div>${d.ex.length?art(dayArt(d)):'<p class="w" style="padding-block:40px">No exercises yet. Add some in Settings.</p>'}<div class="w" style="padding-top:14px"><button class="go" data-a="${S.active?'live':'start'}" data-id="${h(d.id)}">${S.active?'Back to your workout':'Start '+h(d.name)}</button></div></div>`}).join('')}</div>`:`<div class="w" style="padding-top:30px"><h1>No routine</h1><p class="m" style="margin:8px 0 18px">Build one in Settings, or just start lifting.</p></div>`}
  <div class="w"><div class="r" style="margin-top:10px;gap:7px"><button class="pill" style="flex:1;text-align:center;min-height:52px;border-radius:26px;background:var(--ca);color:var(--k)" data-a="cardio">Cardio</button><button class="pill" style="flex:none;width:64px;min-height:52px;border-radius:26px;text-align:center;font-weight:800" data-a="more" aria-label="Gym and off-plan workouts">•••</button></div>
  <section class="s"><div class="r sp"><h2>This week</h2><span class="m">${nl} of ${P().goal} lifts, ${nc} of ${P().cgoal} cardio</span></div><div class="wk">${'MTWTFSS'.split('').map((c,i)=>{const x=ymd(addD(m,i)),w=wk.filter(q=>q.date===x);return `<div aria-label="${fD(x)}, ${pl(w.length,'workout')}"><div class="stk">${stack(w)}</div><span class="${x===ymd()?'now':''}">${c}</span></div>`}).join('')}</div>
@@ -519,7 +523,7 @@ const setH=()=>{const p=P();return `<span class="lb" style="margin-top:28px">Uni
 function vPlan(){return `<div class="w" style="padding-top:18px"><h1>Settings</h1><h2 style="margin-top:20px">Your workouts</h2>${R().map(d=>`<button class="li" style="display:block" data-a="ed" data-id="${h(d.id)}"><div class="r sp"><h3>${h(d.name)}</h3><span class="m">${pl(d.ex.reduce((n,e)=>n+e.s,0),'set')}</span></div><p class="m" style="margin-top:4px">${h(d.ex.map(e=>e.n).join(', '))||'Empty'}</p></button>`).join('')}<button class="pill" style="margin-top:14px" data-a="newday">Add a workout</button>${setH()}<div style="height:24px"></div></div>`}
 function render(){const m=$('main'),y=m.scrollTop;m.innerHTML=loading?`<div class="w" style="padding-top:52px"><h1>Loading</h1><p class="m" style="margin-top:6px">Getting your workouts</p></div>${art(STARTER[0].ex,'',null)}`:{today:vToday,log:vLog,prog:vProg,plan:vPlan}[tab]();m.scrollTop=y;
  $('nav').innerHTML=[['today','Today'],['log','Log'],['prog','Progress']].map(([k,l])=>`<button data-a="tab" data-id="${k}" ${tab===k?'aria-current="page"':''}>${I(k)}${l}</button>`).join('');
- const d=$('days');if(d){const r=groups(),nx=nextDay(),i=r.findIndex(q=>pick?q.n===pick:q.d.includes(nx));d.scrollTo({left:Math.max(0,i)*d.clientWidth,behavior:'instant'});let t=0;d.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(()=>{const k=Math.round(d.scrollLeft/d.clientWidth),x=r[k];if(!x||!d.isConnected)return;pick=x.n;[...$('tt').children].forEach((b,q)=>b.setAttribute('aria-pressed',q===k))},60)},{passive:true})}
+ const d=$('days');if(d){const r=groups(),i=r.findIndex(q=>q.n===pick);d.scrollTo({left:Math.max(0,i)*d.clientWidth,behavior:'instant'});let t=0;d.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(()=>{const k=Math.round(d.scrollLeft/d.clientWidth),x=r[k];if(!x||!d.isConnected)return;pick=x.n;[...$('tt').children].forEach((b,q)=>b.setAttribute('aria-pressed',q===k))},60)},{passive:true})}
  drawRest()}
 
 /* ================= cardio ================= */
@@ -668,7 +672,7 @@ document.addEventListener('focusout',e=>{if(e.target.id==='wv'&&cur())e.target.v
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.num input'))e.target.blur()});
 let rwid=0;const ro=new ResizeObserver(()=>{const w=innerWidth;if(w===rwid)return;const f=!rwid;rwid=w;if(f)return;if(liveOn){goPage(S.active?.cur[0]||0,false);if(cur())vals()}else render();if(sh?.k==='info')plot(sh.n)});ro.observe(document.documentElement);
 
-const boot=d=>{if(d?.tab)tab=d.tab;fixA();render();if(S.active&&d?.live!==false&&!stale())openLive();if(S.draft)openCar(S.draft);try{if(d?.sh)open(d.sh)}catch{close()}};
+const boot=d=>{if(d?.tab)tab=d.tab;fixA();if(S.active&&d?.live!==false&&!stale()){openLive();drawRest();soon(render)}else render();if(S.draft)openCar(S.draft);try{if(d?.sh)open(d.sh)}catch{close()}};
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({tab,live:liveOn,sh}));if(hot?.ready)hot.ready(boot);else boot(hot?.data);
 if(OWN){
  dl={async save({filename,data,type='text/csv'}){const f=new File([data],filename,{type});if(navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return true}catch(e){if(e.name==='AbortError')return false}
