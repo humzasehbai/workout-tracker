@@ -176,6 +176,7 @@ body:has(#live:not([hidden])) #toast{inset:10px 16px auto}#toast[hidden]{display
 .fs{display:flex;background:var(--soft);border-radius:22px;padding:3px;flex:none}.fs button{min-height:38px;padding:0 15px;border-radius:19px;font-weight:700;font-size:15px;color:var(--mute)}.fs [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .big{display:grid;grid-template-columns:1fr 1fr}.big button{min-height:54px;font-size:16px}
 #app{padding-top:env(safe-area-inset-top,0px)}.full{top:env(safe-area-inset-top,0px)}
+#act [data-a=log]{touch-action:none}
 </style>
 </head>
 <body>
@@ -202,7 +203,7 @@ ba mach Wide-Grip Row>bi,T-Bar Row>bi,Seated Cable Row>bi,Chest-Supported Row>bi
 ba body Inverted Row>bi,Towel Row>bi
 sh bar Overhead Press>tr,Push Press>tr,Behind-the-Neck Press>tr,Upright Row,Landmine Press>ch
 sh db Dumbbell Shoulder Press>tr,Arnold Press>tr,Lateral Raise,Leaning Lateral Raise,Front Raise,Dumbbell Upright Row
-sh mach Machine Shoulder Press>tr,Smith Machine Shoulder Press>tr,Cable Lateral Raise,Seated Machine Lateral Raise,Cable Front Raise
+sh mach Machine Shoulder Press>tr,Smith Machine Shoulder Press>tr,Unilateral Cable Lateral Raise,Seated Machine Lateral Raise,Cable Front Raise
 sh body Pike Push-Up>tr,Handstand Push-Up>tr,Wall Walk>co
 bi bar Barbell Curl,EZ-Bar Curl,Barbell Preacher Curl,Reverse Curl
 bi db Dumbbell Curl,Hammer Curl,Incline Curl,Concentration Curl,Spider Curl,Zottman Curl
@@ -248,6 +249,11 @@ const $=i=>document.getElementById(i),KEY='workout-tracker-1',OWN=document.docum
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const FRESH=()=>({w:{},routine:null,prefs:null,active:null,at:{routine:0,prefs:0,active:0},q:{},rest:null,uid:null,synced:false,draft:null});
 let S=FRESH();try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+/* exercises that changed name: carry their plan, history, notes and rest times along */
+const REN={'Cable Lateral Raise':'Unilateral Cable Lateral Raise'};
+const ren=d=>{const f=e=>{if(REN[e.n])e.n=REN[e.n];if(REN[e.o])e.o=REN[e.o]};for(const x of [...Object.values(d.w||{}),...(d.routine||[]),d.active])x?.ex?.forEach?.(f);
+ for(const k of ['notes','restBy','sideBy']){const m=d.prefs?.[k];if(m)for(const a of Object.keys(m)){const [n,g]=a.split('@'),b=REN[n]&&REN[n]+(g?'@'+g:'');if(b){m[b]??=m[a];delete m[a]}}}
+ for(const a in REN)if(d.prefs?.uni)delete d.prefs.uni[a];return d};ren(S);
 let tab='today',pick=null,vr=null,calD=new Date(),calSel=null,logF='',sh=null,loading=!S.synced&&!OWN,dl=null,dirty=false,list=null,liveOn=false,adj=false;
 const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{if(OWN)warn('This didn’t save. Your phone may be out of storage.')}};
 const P=()=>({...PREF,...(S.prefs||{})}),R=()=>S.routine||STARTER,clone=o=>JSON.parse(JSON.stringify(o)),setP=o=>{S.prefs={...P(),...o};saveC('prefs')};
@@ -274,7 +280,7 @@ const tallyG=a=>[[1,'up'],[0,'same'],[-1,'down']].map(([v,l])=>[a.filter(g=>g.v=
 const wT=(w,t)=>t==='body'?(w?'+'+w:'BW'):String(w??0),sT=(s,t)=>(s.a?s.a+' ':'')+wT(s.w,t)+' × '+s.r,mk=s=>[...(s.f||[]),s.t||''].filter(Boolean).join(', '),sN=(s,t)=>sT(s,t)+(mk(s)?' ('+mk(s)+')':''),clean=s=>!s.f?.some(f=>NOPR.includes(f));
 const okS=a=>{const c=a.filter(clean);return c.length?c:a};
 /* one side of a single-arm set counts as half a set */
-const cnt=ss=>ss.reduce((n,s)=>n+(s.a?.5:1),0),isUni=n=>P().uni[n]??/^single-(arm|leg)/i.test(n);
+const cnt=ss=>ss.reduce((n,s)=>n+(s.a?.5:1),0),isUni=n=>P().uni[n]??/^(single-(arm|leg)|unilateral)\b/i.test(n);
 const sets=(w,n)=>w.ex.filter(e=>e.n===n).flatMap(e=>e.sets).map(s=>({...s,w:conv(s.w,w.u||'lb',P().unit)||0,r:s.r||0}));
 const isM=n=>X(n).t==='mach',here=()=>P().place,at=w=>w.gym||'home',nKey=n=>isM(n)&&here()!=='home'?n+'@'+here():n;
 /* machine stacks differ, so prefer this gym's numbers and say so when they come from another one */
@@ -320,7 +326,7 @@ const lost=()=>{if(loading){loading=false;render()}warn('Can’t reach your acco
    Taking one in only adds: workouts already here stay as they are, and newer settings win. */
 const pack=()=>JSON.stringify({app:'workout-tracker',v:1,saved:new Date().toISOString(),w:S.w,routine:S.routine,prefs:S.prefs,active:S.active,at:S.at});
 const okW=w=>w&&typeof w.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(w.date)&&(w.kind==='cardio'||w.kind==='lift'&&Array.isArray(w.ex)&&w.ex.every(e=>typeof e?.n==='string'&&Array.isArray(e.sets)));
-function take1(t){let d;try{d=JSON.parse(t)}catch{}if(d?.app!=='workout-tracker'||!d.w)return -1;let n=0;
+function take1(t){let d;try{d=JSON.parse(t)}catch{}if(d?.app!=='workout-tracker'||!d.w)return -1;ren(d);let n=0;
  for(const w of Object.values(d.w))if(okW(w)&&!S.w[w.id]){S.w[w.id]=w;if(!OWN)enq('w:'+w.id,'set',400);n++}
  for(const k of ['routine','prefs'])if(d[k]&&(d.at?.[k]||0)>S.at[k]){S[k]=d[k];S.at[k]=d.at[k];if(!OWN)enq('c:'+k)}
  if(!S.active&&d.active?.ex&&!S.w[d.active.id]){S.active=d.active;S.at.active=Date.now();if(!OWN)enq('c:active')}
@@ -413,8 +419,11 @@ function buildLive(){const a=S.active;if(!a)return;fixA();$('pager').innerHTML=a
  $('nq').innerHTML='<input id="wv" inputmode="decimal" autocomplete="off" aria-label="Weight">';
  rW=new Ruler($('rw'),v=>edit1('w',v,'r'));rR=new Ruler($('rr'),v=>edit1('r',v,'r'));rR.cfg({min:0,max:60,step:1,p:46,big:1});
  vFin();goPage(a.cur[0],false);deck()}
-function goPage(i,smooth=true){const p=$('pager');p.scrollTo({left:i*p.clientWidth,behavior:smooth?'smooth':'instant'})}
-let pT=0;$('pager').addEventListener('scroll',()=>{clearTimeout(pT);pT=setTimeout(()=>{const a=S.active,p=$('pager');if(!a||!p.clientWidth||!liveOn)return;const i=Math.round(p.scrollLeft/p.clientWidth);if(i===a.cur[0])return;const o=a.cur[0];
+/* while the app itself is sliding to a page, the scroll it causes must not change your place */
+let going=-1,goT=0;const slide=ms=>{going=S.active.cur[0];goT=Date.now()+ms+1200;setTimeout(()=>{if(S.active&&liveOn)goPage(S.active.cur[0])},ms)};
+for(const k of ['touchstart','pointerdown','wheel'])$('pager').addEventListener(k,()=>{going=-1},{passive:true});
+function goPage(i,smooth=true){going=i;goT=Date.now()+1200;const p=$('pager');p.scrollTo({left:i*p.clientWidth,behavior:smooth?'smooth':'instant'})}
+let pT=0;$('pager').addEventListener('scroll',()=>{clearTimeout(pT);pT=setTimeout(()=>{const a=S.active,p=$('pager');if(!a||!p.clientWidth||!liveOn)return;const i=Math.round(p.scrollLeft/p.clientWidth);if(going>=0&&Date.now()<goT&&i!==going)return;going=-1;if(i===a.cur[0])return;const o=a.cur[0];
  a.cur=[i,Math.max(0,a.ex[i]?todo(a.ex[i]):0)];if(a.ex[o])patchSky(o);if(a.ex[i])patchSky(i);else vFin();saveC('active',2500);deck()},70)},{passive:true});
 function head(){const a=S.active;$('lh').innerHTML=`<div class="segs">${[...a.ex,null].map((x,i)=>{const d=x?x.sets.filter(s=>!open1(s)).length/x.sets.length:0;return `<button data-a="page" data-i="${i}" class="${a.cur[0]===i?'at':''}" style="flex:${x?x.sets.length:1.5}" aria-label="${x?h(x.n):'Finish'}"><i><u style="width:${d*100}%"></u></i></button>`}).join('')}</div><div class="r sp" style="margin-top:-2px"><span style="width:70px">${ib('dn','Minimize workout','min')}</span><b id="el" style="font-variant-numeric:tabular-nums">${mmss((Date.now()-a.start)/1000)}</b><span style="width:70px;text-align:right"><button class="pill" style="background:${a.cur[0]>=a.ex.length?'var(--soft)':'rgba(20,19,18,.1)'}" data-a="over">List</button></span></div>`;
  $('lh').style.color=a.cur[0]>=a.ex.length?'var(--ink)':''}
@@ -437,12 +446,19 @@ function next(i,j){const e=S.active.ex,m=mate(e[i],j);if(m>=0&&open1(e[i].sets[m
  let k=e[i].sets.findIndex((s,q)=>q>j&&open1(s));if(k<0)k=todo(e[i]);if(k>=0)return {at:[i,k],rest:true};
  /* then the first unfinished exercise from the top, so jumping ahead never loses one */
  for(let q=0;q<e.length;q++){const t=todo(e[q]);if(t>=0)return {at:[q,t],rest:true}}return {at:[e.length,0],rest:false}}
-function moveTo(at,from,wait=0){S.active.cur=at;patchSky(from);if(at[0]!==from){if(S.active.ex[at[0]])patchSky(at[0]);else vFin();setTimeout(()=>goPage(at[0]),wait)}}
-let hold=0;/* a double tap must never log the next exercise unseen */
-function log(){const c=cur();if(!c||c.s.d||Date.now()<hold)return;if(!c.s.r)return toast('Set the reps first');document.activeElement?.blur?.();
+function moveTo(at,from,wait=0){S.active.cur=at;patchSky(from);if(at[0]!==from){if(S.active.ex[at[0]])patchSky(at[0]);else vFin();slide(wait)}}
+/* one touch logs one set: counted when the finger lifts, so a thumb that slides still counts.
+   The click the phone sends afterwards, and the second half of a double tap, are dropped. */
+let logged=0,touch=null,lifted1=0;
+$('deck').addEventListener('pointerdown',e=>{touch=e.button===0&&e.target.closest('[data-a=log]')?e.pointerId:null});
+document.addEventListener('pointercancel',()=>{touch=null});
+document.addEventListener('pointerup',e=>{if(touch===null||e.pointerId!==touch)return;touch=null;const b=$('act')?.querySelector('[data-a=log]');if(!b)return;const q=b.getBoundingClientRect(),m=28;
+ if(e.clientX>q.left-m&&e.clientX<q.right+m&&e.clientY>q.top-m&&e.clientY<q.bottom+m){lifted1=Date.now();log()}});
+document.addEventListener('click',e=>{if(e.isTrusted&&Date.now()-lifted1<350){e.stopPropagation();e.preventDefault()}},true);
+function log(){const c=cur();if(!c||c.s.d||Date.now()-logged<350)return;if(!c.s.r)return toast('Set the reps first');document.activeElement?.blur?.();
  const was=liveGain(c.x),wt=top(okS(c.x.sets.filter(q=>q.d&&q.r)));delete c.s.sk;c.s.d=Date.now();const now1=liveGain(c.x),isPR=now1?.v>0&&!(was?.v>0&&cmp(c.s,wt)<=0);
- haptic();audio();const n=next(c.i,c.j);S.active.cur=n.at;hold=Date.now()+(n.at[0]===c.i?450:isPR?1800:950);const len=n.side?sideOf(c.x.n):restOf(c.x.n),now=Date.now();S.rest=n.rest?{from:now,end:now+len*1000,len,n:c.x.n,side:!!n.side,rang:false}:null;adj=false;
- patchSky(c.i,c.j);if(n.at[0]!==c.i){if(S.active.ex[n.at[0]])patchSky(n.at[0]);else vFin();setTimeout(()=>goPage(n.at[0]),isPR?1300:420)}
+ haptic();audio();const n=next(c.i,c.j);S.active.cur=n.at;logged=Date.now();const len=n.side?sideOf(c.x.n):restOf(c.x.n),now=Date.now();S.rest=n.rest?{from:now,end:now+len*1000,len,n:c.x.n,side:!!n.side,rang:false}:null;adj=false;
+ patchSky(c.i,c.j);if(n.at[0]!==c.i){if(S.active.ex[n.at[0]])patchSky(n.at[0]);else vFin();slide(140)}
  saveC('active',150);deck();if(isPR){const e=document.createElement('div');e.className='pr';e.setAttribute('role','status');e.innerHTML=`Up ${now1.t}<small>${h(c.x.n)}, ${sT(c.s,c.x.t)}</small>`;$('live').append(e);setTimeout(()=>e.remove(),2600)}}
 const endOf=a=>{const l=Math.max(0,...a.ex.flatMap(x=>x.sets.map(s=>s.d||0)));return l&&Date.now()-l>1200000?l:Date.now()};
 function vFin(){const a=S.active,f=$('fin');if(!f||!a)return;const d=a.ex.map(x=>({n:x.n,t:x.t,sets:x.sets.filter(s=>s.d)})).filter(x=>x.sets.length),left=Math.ceil(a.ex.reduce((n,x)=>n+cnt(x.sets.filter(open1)),0)),gs=a.ex.map(liveGain).filter(Boolean);
